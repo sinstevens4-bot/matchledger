@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MatchLedger</title>
+
+  <!-- PWA & iOS Home Screen Meta Tags -->
+  <meta name="theme-color" content="#0B0F14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="MatchLedger" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="./matchledger-sdk.js"></script>
+  <script>
+    // Optional: fill these two values to connect directly to your live Supabase project.
+    // Leave blank to run in safe demo preview mode.
+    window.MATCHLEDGER_CONFIG = {
+      supabaseUrl: '',
+      supabaseAnonKey: ''
+    };
+  </script>
+  <style>
+    html, body { background-color: #0B0F14; color: #F3F4F6; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#0B0F14] text-gray-100 font-sans antialiased pb-10">
+  <div id="installBanner" class="hidden bg-emerald-500/10 border-b border-emerald-500/30 px-4 py-2.5 text-xs text-emerald-200 flex items-center justify-between gap-2">
+    <span>Install <strong>MatchLedger</strong> to your home screen for full-screen app access.</span>
+    <button id="installBtn" type="button" class="rounded-lg bg-emerald-500 px-3 py-1 font-bold text-emerald-950">Install</button>
+  </div>
+
+  <header class="sticky top-0 z-20 border-b border-[#1F2A37] bg-[#0B0F14]/95 backdrop-blur">
+    <div class="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="./icon-192.png" alt="MatchLedger" class="h-10 w-10 rounded-xl border border-[#1F2A37]" />
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base font-extrabold text-white truncate">MatchLedger</h1>
+            <span id="modeBadge" class="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-400">Read-Only</span>
+          </div>
+          <p id="playerSubtitle" class="text-xs text-gray-400 truncate">SteelCity_Ops#4821 • PSN</p>
+        </div>
+      </div>
+      <button id="refreshBtn" type="button" class="rounded-xl border border-[#1F2A37] bg-[#121820] px-3 py-1.5 text-xs font-semibold text-gray-200 hover:border-emerald-500/40">↻ Refresh</button>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-2xl px-4 py-5 space-y-4">
+    <div id="kpiRow" class="grid grid-cols-3 gap-2.5"></div>
+
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-filter="all" class="filter-btn rounded-full border px-3 py-1 text-xs font-semibold">All</button>
+      <button type="button" data-filter="verified" class="filter-btn rounded-full border px-3 py-1 text-xs font-semibold">Verified</button>
+      <button type="button" data-filter="pending" class="filter-btn rounded-full border px-3 py-1 text-xs font-semibold">Pending</button>
+    </div>
+
+    <div id="matchesList" class="space-y-3"></div>
+
+    <div class="rounded-xl border border-[#1F2A37] bg-[#121820] p-3 text-[11px] text-gray-400">
+      <strong class="text-gray-200">Embed / Parent App Ready:</strong> Supports direct Supabase <code class="text-cyan-400">v1_matches</code> views, <code class="text-cyan-400">matchledger-sdk.js</code>, and <code class="text-cyan-400">?embed=1</code> iframe mode with <code class="text-cyan-400">postMessage</code> sync.
+    </div>
+  </main>
+
+  <script>
+    const DEMO_MATCHES = [
+      { id: '1', match_id: 'ML-9948201', platform: 'psn', map_name: 'Skyline Ridge', mode: 'Hardpoint', kills: 31, deaths: 14, assists: 9, score: 4850, result: 'win', played_at: 'Today, 6:10 PM', verification_status: 'verified', integrity_hash: '9f4a2e8c1b7d3e6f5a0c4b8e2d1f7a3c9e5b0d2a4f6c8e1b3d5a7f9c0e2b4d6a' },
+      { id: '2', match_id: 'ML-9948155', platform: 'psn', map_name: 'Harbor Foundry', mode: 'Search & Destroy', kills: 11, deaths: 5, assists: 4, score: 2940, result: 'win', played_at: 'Today, 3:42 PM', verification_status: 'verified', integrity_hash: '3b7e1a9d4c2f8b0e6a5d3c7f1b9e4a2d8c0f6b3e5a7d1c9f2b4e6a8d0c3f5b7e' },
+      { id: '3', match_id: 'ML-9948092', platform: 'psn', map_name: 'Metro Yard', mode: 'Control', kills: 24, deaths: 18, assists: 6, score: 3620, result: 'loss', played_at: 'Today, 12:15 PM', verification_status: 'pending', integrity_hash: '7c2d9f4a1e8b3c5d6f0a2b4e7d9c1f3a5b8e0d2c4f6a9b1e3d5c7f0a2b4e6d8c' },
+      { id: '4', match_id: 'ML-9947980', platform: 'psn', map_name: 'Alpine Relay', mode: 'Hardpoint', kills: 29, deaths: 14, assists: 11, score: 4510, result: 'win', played_at: 'Dec 24, 5:30 PM', verification_status: 'verified', integrity_hash: '1a6c8e0b2d4f9a3c5e7b1d3f5a8c0e2b4d6f8a1c3e5b7d9f0a2c4e6b8d1f3a5c' }
+    ];
+
+    const params = new URLSearchParams(location.search);
+    if (params.get('embed') === '1') {
+      document.querySelector('header')?.classList.add('hidden');
+    }
+
+    let state = { filter: 'all', expandedId: null, matches: DEMO_MATCHES };
+
+    function computeSummary(matches) {
+      const total = matches.length;
+      const verified = matches.filter(m => m.verification_status === 'verified').length;
+      const kills = matches.reduce((s, m) => s + Number(m.kills || 0), 0);
+      const deaths = matches.reduce((s, m) => s + Number(m.deaths || 0), 0);
+      const wins = matches.filter(m => m.result === 'win').length;
+      return {
+        total,
+        verified,
+        avg_kd: (kills / Math.max(deaths, 1)).toFixed(2),
+        win_rate: Math.round((wins / Math.max(total, 1)) * 100)
+      };
+    }
+
+    function broadcastToParent(type, payload) {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ source: 'matchledger', version: '1.0', type, payload }, '*');
+      }
+    }
+
+    function render() {
+      const s = computeSummary(state.matches);
+      document.getElementById('kpiRow').innerHTML = [
+        { label: 'AVG K/D', val: s.avg_kd, color: 'text-white' },
+        { label: 'WIN RATE', val: `${s.win_rate}%`, color: 'text-cyan-300' },
+        { label: 'VERIFIED', val: `${s.verified}/${s.total}`, color: 'text-emerald-400' }
+      ].map(c => `
+        <div class="rounded-2xl border border-[#1F2A37] bg-[#121820] p-3">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-gray-500">${c.label}</div>
+          <div class="mt-1 text-xl font-extrabold tabular-nums ${c.color}">${c.val}</div>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        const active = btn.dataset.filter === state.filter;
+        btn.className = 'filter-btn rounded-full border px-3 py-1 text-xs font-semibold ' +
+          (active ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-[#1F2A37] bg-[#121820] text-gray-400');
+      });
+
+      const visible = state.matches.filter(m => state.filter === 'all' || m.verification_status === state.filter);
+      document.getElementById('matchesList').innerHTML = visible.map(m => {
+        const kd = (m.kills / Math.max(m.deaths, 1)).toFixed(2);
+        const verified = m.verification_status === 'verified';
+        const expanded = state.expandedId === m.id;
+        return `
+          <button type="button" data-id="${m.id}" class="w-full text-left rounded-2xl border border-[#1F2A37] bg-[#121820] p-4 transition hover:border-gray-600">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">${m.map_name} <span class="ml-1 rounded px-1.5 py-0.5 text-[10px] uppercase ${m.result === 'win' ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}">${m.result}</span></div>
+                <div class="text-xs text-gray-400 mt-0.5">${m.mode} • ${m.played_at}</div>
+              </div>
+              <span class="rounded-full border px-2 py-0.5 text-[10px] font-bold ${verified ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' : 'border-amber-500/40 bg-amber-500/10 text-amber-300'}">${verified ? 'VERIFIED' : 'PENDING'}</span>
+            </div>
+            <div class="mt-3 flex items-center justify-between text-xs">
+              <span class="font-bold text-gray-100 tabular-nums">${m.kills} / ${m.deaths} / ${m.assists} <span class="font-normal text-gray-500">K/D/A</span></span>
+              <span class="font-extrabold tabular-nums ${m.result === 'win' ? 'text-emerald-400' : 'text-red-400'}">${kd} K/D</span>
+              <span class="font-bold text-gray-200 tabular-nums">${Number(m.score).toLocaleString()}</span>
+            </div>
+            ${expanded ? `<div class="mt-3 border-t border-[#1F2A37] pt-2 font-mono text-[10px] text-cyan-400 break-all">SHA-256: ${m.integrity_hash}</div>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      document.querySelectorAll('#matchesList [data-id]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.expandedId = state.expandedId === btn.dataset.id ? null : btn.dataset.id;
+          render();
+        });
+      });
+
+      broadcastToParent('STATS_UPDATED', { summary: s, matches: state.matches });
+    }
+
+    async function loadLiveOrDemo() {
+      const cfg = window.MATCHLEDGER_CONFIG || {};
+      if (cfg.supabaseUrl && cfg.supabaseAnonKey && window.MatchLedgerSDK) {
+        try {
+          const client = window.MatchLedgerSDK.createClient(cfg);
+          const rows = await client.getMatches({ limit: 25 });
+          if (Array.isArray(rows) && rows.length) {
+            state.matches = rows;
+            document.getElementById('modeBadge').textContent = 'LIVE RLS';
+          }
+        } catch (err) {
+          console.warn('Falling back to demo data:', err.message);
+        }
+      }
+      render();
+    }
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.filter = btn.dataset.filter;
+        render();
+      });
+    });
+
+    document.getElementById('refreshBtn').addEventListener('click', loadLiveOrDemo);
+
+    // Allow future parent app to request current snapshot via postMessage
+    window.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'REQUEST_MATCHLEDGER_SNAPSHOT') {
+        broadcastToParent('STATS_UPDATED', { summary: computeSummary(state.matches), matches: state.matches });
+      }
+    });
+
+    // Register Service Worker for Android/iOS installability
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Android Chrome native install prompt
+    let deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('installBanner').classList.remove('hidden');
+    });
+    document.getElementById('installBtn').addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById('installBanner').classList.add('hidden');
+    });
+
+    loadLiveOrDemo();
+  </script>
+</body>
+</html>
