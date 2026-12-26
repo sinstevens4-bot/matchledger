@@ -1,0 +1,25 @@
+{
+  "name": "MatchLedger \u2014 Post-Match Stat Tracker",
+  "short_name": "MatchLedger",
+  "description": "Independent, read-only post-match statistics & integrity tracker. Works on Android and iOS.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0F14",
+  "theme_color": "#0B0F14",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
